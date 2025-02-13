@@ -43,12 +43,12 @@ and all_fields_of_field base_ty accessors (f, fd) = let
     tm
    end
 
-   fun update_fupd (f, res_fd : allfieldinfo) =
-    (f, { ty = #ty res_fd,
-          accessor = #accessor res_fd,
-          inner_accessor = #inner_accessor res_fd,
-          fupd_key = (#fupd fd |> dest_const |> fst) :: #fupd_key res_fd,
-          fupd = new_fupt (#fupd res_fd) (#accessor res_fd) })
+   fun update_fupd (f', res_fd : allfieldinfo) =
+    (f ^ "_" ^ f', { ty = #ty res_fd,
+                     accessor = #accessor res_fd,
+                     inner_accessor = #inner_accessor res_fd,
+                     fupd_key = (#fupd fd |> dest_const |> fst) :: #fupd_key res_fd,
+                     fupd = new_fupt (#fupd res_fd) (#accessor res_fd) })
   in
    all_fields_of' base_ty fty accessors |> map update_fupd
   end else let

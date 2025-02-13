@@ -141,7 +141,7 @@ fun dest_record_rec tm =
  tm
  |> TypeBase.dest_record
  |> snd
- |> map (fn (f, d) => if TypeBase.is_record d then dest_record_rec d else [(f, d)])
+ |> map (fn (f, d) => if TypeBase.is_record d then map (fn (f', d') => (f ^ "_" ^ f', d')) (dest_record_rec d) else [(f, d)])
  |> flatten;
 
 (*

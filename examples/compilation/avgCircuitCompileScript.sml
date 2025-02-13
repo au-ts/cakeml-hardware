@@ -13,7 +13,7 @@ local
  val module_def = avg_def;
  val abstract_fields = [];
  val outputs = ["avg"];
- val comms = ["h0", "h1", "h2", "h3"];
+ val comms = ["inner_very_inner_h0", "inner_h1", "h2", "h3"];
 in
  val trans_thm = module2hardware_old avg_def abstract_fields outputs comms
 end
