@@ -166,6 +166,8 @@ end;
 (* Given a state_rel_var or state_rel_cvar call, returns hol_s in the case of
  * state_rel_var and hol_s' in the case of state_rel_cvar. *)
 val state_rel_var_hol_s = rand o rator o rator o rator o rator;
+(* Given a state_rel_var or state_rel_cvar call, returns its ver_s argument. *)
+val state_rel_var_ver_s = rand o rator o rator o rator;
 
 fun update_prim_tac rel =
   rpt strip_tac
@@ -179,16 +181,19 @@ fun update_prim_tac rel =
             get_cvar_rel_set_var_neq, get_cvar_rel_set_nbq_var]
       else let
         val hol_s = state_rel_var_hol_s goal
+        val ver_s = state_rel_var_ver_s goal
         (* Get the previous-value argument of the fupd call. *)
         val prev_hol_s = rand hol_s
         val accessf = rand goal
+        val state_rel = goal |> strip_comb |> fst |> dest_const |> fst
+        val set_var = ver_s |> rator |> rator |> rator |> dest_const |> fst
       in
         `^accessf ^hol_s = ^accessf ^prev_hol_s` by simp []
-        (* Just apply all of these, and whichever one we actually need will end up getting used. *)
-        >> drule state_rel_var_set_var_unchanged
-        >> drule state_rel_cvar_set_var_unchanged
-        >> drule state_rel_var_set_nbq_var_unchanged
-        >> drule state_rel_cvar_set_nbq_var_unchanged
+        >> (case (state_rel = "state_rel_var", set_var = "set_var") of
+            (true, true) => drule_then irule (iffRL state_rel_var_set_var_unchanged)
+          | (false, true) => drule_then irule (iffRL state_rel_cvar_set_var_unchanged)
+          | (true, false) => drule_then irule (iffRL state_rel_var_set_nbq_var_unchanged)
+          | (false, false) => drule_then irule (iffRL state_rel_cvar_set_nbq_var_unchanged))
         >> simp []
       end))
 
