@@ -1,7 +1,7 @@
 (* Must not depend on preamble! *)
 open HolKernel Parse boolLib bossLib BasicProvers;
 
-open bitstringTheory listTheory rich_listTheory alistTheory wordsTheory;
+open bitstringTheory fcpTheory listTheory rich_listTheory alistTheory wordsTheory;
 
 val _ = new_theory "hardwareMisc";
 
@@ -309,6 +309,32 @@ Theorem w2v_not_empty:
 Proof
  gen_tac \\ `!(l:bitstring). 0 < LENGTH l ==> l <> []` by (Cases \\ rw []) \\
  pop_assum match_mp_tac \\ rw [DIMINDEX_GT_0]
+QED
+
+Theorem GENLIST_eq_append:
+  GENLIST f (LENGTH xs) = xs ∧ GENLIST (\i. f (LENGTH xs + i)) (LENGTH ys) = ys
+  ∧ n = LENGTH xs + LENGTH ys
+  ==> GENLIST f n = xs ++ ys
+Proof
+  simp []
+  >> strip_tac
+  >> pure_rewrite_tac [Once arithmeticTheory.ADD_COMM]
+  >> simp [GENLIST_APPEND]
+QED
+
+Theorem bit_field_insert_w2v:
+  h < dimindex (:'a) ∧ dimindex (:'b) = h + 1 - l
+  ⇒ w2v (bit_field_insert h l (a: 'b word) (b: 'a word)) =
+    TAKE (dimindex (:'a) - 1 - h) (w2v b) ++ w2v a ++ DROP (dimindex (:'a) - l) (w2v b)
+Proof
+  strip_tac
+  >> simp [w2v_def, TAKE_GENLIST, DROP_GENLIST, arithmeticTheory.MIN_DEF, bit_field_insert_def, word_modify_def, FCP_BETA, FCP_ETA, CART_EQ]
+  >> irule GENLIST_eq_append
+  >> ‘h + 1 - l ≠ 0’ by (first_x_assum (assume_tac o GSYM) >> pure_asm_rewrite_tac [DIMINDEX_NONZERO] >> simp [])
+  >> ‘l ≤ h’ by simp []
+  >> simp [GENLIST_CONG]
+  >> irule GENLIST_eq_append
+  >> simp [GENLIST_CONG]
 QED
 
 Theorem zero_extend_id:

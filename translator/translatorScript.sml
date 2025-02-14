@@ -111,6 +111,22 @@ Proof
  rw [state_rel_var_def] \\ simp [get_var_def, get_nbq_var_def]
 QED
 
+Theorem state_rel_var_set_var_unchanged:
+ accessf hol_s_2 = accessf hol_s /\ var' <> var ==>
+ state_rel_var hol_s_2 (set_var ver_s var' value) var a accessf =
+ state_rel_var hol_s ver_s var a accessf
+Proof
+  rw [state_rel_var_def, get_var_cleanup]
+QED
+
+Theorem state_rel_var_set_nbq_var_unchanged:
+ accessf hol_s_2 = accessf hol_s /\ var' <> var ==>
+ state_rel_var hol_s_2 (set_nbq_var ver_s var' value) var a accessf =
+ state_rel_var hol_s ver_s var a accessf
+Proof
+  rw [state_rel_var_def, get_var_cleanup]
+QED
+
 Definition get_cvar_rel_def:
  get_cvar_rel s name =
   case ALOOKUP (s.nbq ++ s.vars) name of
@@ -694,6 +710,22 @@ Theorem get_cvar_rel_set_nbq_var:
  get_cvar_rel (set_nbq_var s var v) var' = if var = var' then INR v else get_cvar_rel s var'
 Proof
  rw [get_cvar_rel_def, set_nbq_var_def]
+QED
+
+Theorem state_rel_cvar_set_var_unchanged:
+ accessf hol_s'_2 = accessf hol_s' /\ var' <> var ==>
+ state_rel_cvar hol_s hol_s'_2 (set_var ver_s var' value) var a accessf =
+ state_rel_cvar hol_s hol_s' ver_s var a accessf
+Proof
+  rw [state_rel_cvar_def, get_var_cleanup, get_cvar_rel_set_var_neq]
+QED
+
+Theorem state_rel_cvar_set_nbq_var_unchanged:
+ accessf hol_s'_2 = accessf hol_s' /\ var' <> var ==>
+ state_rel_cvar hol_s hol_s'_2 (set_nbq_var ver_s var' value) var a accessf =
+ state_rel_cvar hol_s hol_s' ver_s var a accessf
+Proof
+  rw [state_rel_cvar_def, get_var_cleanup, get_cvar_rel_set_nbq_var]
 QED
 
 Theorem Eval_Skip:

@@ -2,6 +2,7 @@ structure translatorExpLib =
 struct
 
 open hardwarePreamble;
+open Portable;
 
 open stringSyntax bitstringSyntax;
 open sumExtraTheory;
@@ -87,11 +88,21 @@ fun build_Eval_exp_var fext_rel_const rel_const rel comms (name, accessf, ty) = 
   val typepred = predicate_for_type ty
   val th =
    if mem name comms then
-    turbo_prove_q(`!s s'. Eval_exp ^fext_rel_const ^rel_const fext s s' env (^typepred (^accessf s)) (Var ^nameHOL)`,
-                  rw [Eval_exp_def, erun_def, erun_get_var_def, rel, state_rel_cvar_def])
+    turbo_prove_q(
+     `!s s'. Eval_exp ^fext_rel_const ^rel_const fext s s' env (^typepred (^accessf s)) (Var ^nameHOL)`,
+     simp [Eval_exp_def]
+     >> rpt strip_tac
+     >> drule rel
+     >> rw [state_rel_cvar_def, erun_def, erun_get_var_def]
+    )
    else
-    turbo_prove_q(`!s s'. Eval_exp ^fext_rel_const ^rel_const fext s s' env (^typepred (^accessf s')) (Var ^nameHOL)`,
-                  rw [Eval_exp_def, erun_def, erun_get_var_def, rel, state_rel_var_def])
+    turbo_prove_q(
+     `!s s'. Eval_exp ^fext_rel_const ^rel_const fext s s' env (^typepred (^accessf s')) (Var ^nameHOL)`,
+     simp [Eval_exp_def]
+     >> rpt strip_tac
+     >> drule rel
+     >> rw [state_rel_var_def, erun_def, erun_get_var_def]
+    )
  in
   CONV_RULE (TRY_CONV (STRIP_QUANT_CONV (RATOR_CONV (RAND_CONV (RAND_CONV BETA_CONV))))) th
  end;
@@ -100,8 +111,12 @@ fun build_update_stmts comms fext_rel_const rel_const field fupd facc ty = let
  val fieldHOL = fromMLstring field
  val pred = predicate_for_type ty
  val assn = if mem field comms then NonBlockingAssign_tm else BlockingAssign_tm
+ val set_var = if mem field comms then ``set_nbq_var`` else ``set_var``
 in
- (``!s s' w exp.
+ (``!hol_s hol_s' ver_s w v'.
+     ^rel_const hol_s hol_s' ver_s /\ ^pred w v ==>
+     ^rel_const hol_s (^fupd hol_s' w) (^set_var ver_s ^fieldHOL v)``,
+ ``!s s' w exp.
      Eval_exp ^fext_rel_const ^rel_const fext s s' env (^pred w) exp ==>
      Eval ^fext_rel_const ^rel_const fext s s' env (^fupd s' w) (^assn (NoIndexing ^fieldHOL) (SOME exp))``,
   (if is_word_type ty then
@@ -128,60 +143,107 @@ in
    NONE))
 end;
 
-fun update_base_tac rel =
- rw [EVERY_MEM, Eval_exp_def, Eval_def, prun_def] \\
- rpt drule_first \\
- simp [sum_bind_def, sum_for_def, sum_map_def,
-       prun_assn_rhs_def, prun_bassn_def, prun_nbassn_def, assn_def] \\
- fs [rel, state_rel_var_def, state_rel_cvar_def,
-     get_var_cleanup, get_cvar_rel_set_var_neq, get_cvar_rel_set_nbq_var];
+(* Takes in a theorem concluding a list of conjuncts, and proves a goal
+ * consisting of the same number of conjuncts using the given thm_tactic for
+ * each conjunct, providing it with the matching conjunct from the theorem. *)
+fun zip_conjs thm thm_tactic =
+  (* Figure out how many conjuncts we're dealing with from `thm`. *)
+  thm |> concl |> strip_forall |> snd |> strip_imp |> snd |> strip_conj
+  (* Replace the useless terms with actual theorems. *)
+  |> mapi (fn i => fn _ => cj (i + 1) thm)
+  |> foldl (fn (conj, acc) => acc >- thm_tactic conj) (rpt conj_tac)
 
-fun update_base_slice_tac rel =
- rw [Eval_exp_def, Eval_def, prun_def] \\
- drule_first \\
- qpat_x_assum ‘state_rel _ _ _’ (strip_assume_tac o (SIMP_RULE (srw_ss()) [rel])) \\
- fs [state_rel_var_def, state_rel_cvar_def, WORD_def, BOOL_def] \\ rveq \\
- simp [prun_assn_rhs_def, sum_map_def, sum_bind_def, prun_bassn_def, prun_nbassn_def, assn_def,
-       GSYM get_cvar_rel_get_use_nbq_var, get_use_nbq_var_F,
-       w2ver_def, v2ver_def, get_VArray_data_def] \\
+(* Given a state_rel_var or state_rel_cvar call that you'd find in the goal of
+ * one of the update theorem, returns whether the variable being checked is the
+ * same one being updated. *)
+fun same_var tm = let
+ val updated_var = tm |> rator |> rator |> rand |> Literal.dest_string_lit
+ val checked_var = tm |> rator |> rator |> rator |> rand |> rator |> rand |> Literal.dest_string_lit
+in
+ updated_var = checked_var
+end;
 
- qmatch_goalsub_abbrev_tac `bit_field_insert _ _ wnew wold` \\
- Q.ISPECL_THEN [`wold`, `wnew`] mp_tac prun_set_slice_bit_field_insert \\
- unabbrev_all_tac \\
- disch_then (fn th => dep_rewrite.DEP_REWRITE_TAC [th]) \\
- conj_tac >- simp [WORD_def, w2ver_def, v2ver_def] \\
- simp [sum_for_def, sum_map_def] \\
+(* Given a state_rel_var or state_rel_cvar call, returns hol_s in the case of
+ * state_rel_var and hol_s' in the case of state_rel_cvar. *)
+val state_rel_var_hol_s = rand o rator o rator o rator o rator;
 
- simp [rel, state_rel_var_def, state_rel_cvar_def, WORD_def, BOOL_def] \\
- simp [get_var_cleanup, get_cvar_rel_set_var_neq, get_cvar_rel_set_nbq_var, w2ver_def, v2ver_def];
+fun update_prim_tac rel =
+  rpt strip_tac
+  >> simp [rel]
+  >> zip_conjs (iffLR rel) (fn rel =>
+    drule_then assume_tac rel
+    >> goal_term (fn goal =>
+      if same_var goal then
+        (* This works to solve both cases, but the other path is a bit faster. *)
+        fs [state_rel_var_def, state_rel_cvar_def, get_var_cleanup,
+            get_cvar_rel_set_var_neq, get_cvar_rel_set_nbq_var]
+      else let
+        val hol_s = state_rel_var_hol_s goal
+        (* Get the previous-value argument of the fupd call. *)
+        val prev_hol_s = rand hol_s
+        val accessf = rand goal
+      in
+        `^accessf ^hol_s = ^accessf ^prev_hol_s` by simp []
+        (* Just apply all of these, and whichever one we actually need will end up getting used. *)
+        >> drule state_rel_var_set_var_unchanged
+        >> drule state_rel_cvar_set_var_unchanged
+        >> drule state_rel_var_set_nbq_var_unchanged
+        >> drule state_rel_cvar_set_nbq_var_unchanged
+        >> simp []
+      end))
 
-fun update_base_bit_tac rel =
- rw [Eval_exp_def, Eval_def, prun_def] \\
- drule_first \\
- qpat_x_assum ‘state_rel _ _ _’ (strip_assume_tac o (SIMP_RULE (srw_ss()) [rel])) \\
- fs [state_rel_var_def, state_rel_cvar_def, WORD_def, BOOL_def] \\ rveq \\
- simp [sum_bind_def, sum_map_def, sum_for_def, prun_assn_rhs_def, prun_bassn_def, prun_nbassn_def, assn_def,
-       erun_def, ver2n_n2ver, GSYM get_cvar_rel_get_use_nbq_var, get_use_nbq_var_F,
-       w2ver_def, v2ver_def, get_VArray_data_def, get_VBool_data_def] \\
- dep_rewrite.DEP_REWRITE_TAC [prun_set_var_index_ok_idx] \\ simp [bitstringTheory.length_w2v, sum_map_def] \\
- simp [rel, state_rel_var_def, state_rel_cvar_def, WORD_def, BOOL_def] \\
- simp [get_var_cleanup, get_cvar_rel_set_var_neq, get_cvar_rel_set_nbq_var, w2ver_def, v2ver_def] \\
- simp [GSYM revLUPDATE_MAP, revLUPDATE_fcp_update];
+fun update_base_tac prim =
+  simp [Eval_exp_def, Eval_def, prun_def, prun_assn_rhs_def, prun_bassn_def, prun_nbassn_def]
+  >> rpt strip_tac
+  >> drule_first
+  >> simp [sum_map_def, sum_bind_def, sum_for_def, assn_def]
+  >> irule prim
+  >> simp []
 
-fun prove_update_thms fext_rel_const rel rel_const comms (field, field_data:allfieldinfo) = let
+fun update_base_slice_tac rel prim =
+  simp [Eval_exp_def, Eval_def, prun_def, prun_assn_rhs_def, prun_bassn_def, prun_nbassn_def]
+  >> rpt strip_tac
+  >> drule_first
+  >> simp [sum_map_def, sum_bind_def, sum_for_def, assn_def]
+  >> drule_then assume_tac rel
+  >> fs [state_rel_var_def, state_rel_cvar_def, WORD_def, BOOL_def, GSYM get_cvar_rel_get_use_nbq_var, get_use_nbq_var_F,
+         sum_bind_def, w2ver_def, v2ver_def, get_VArray_data_def, prun_set_slice_def, set_slice_def, sum_map_def]
+  >> irule prim
+  >> simp [WORD_def, w2ver_def, v2ver_def, bit_field_insert_w2v, MAP_TAKE, MAP_DROP, rich_listTheory.DROP_DROP_T]
+  >> last_x_assum (assume_tac o GSYM)
+  >> simp [];
+
+fun update_base_bit_tac rel prim =
+  simp [Eval_exp_def, Eval_def, prun_def, prun_assn_rhs_def, prun_bassn_def, prun_nbassn_def]
+  >> rpt strip_tac
+  >> drule_first
+  >> simp [sum_map_def, sum_bind_def, sum_for_def, assn_def, erun_def, ver2n_n2ver]
+  >> drule_then assume_tac rel
+  >> fs [state_rel_var_def, state_rel_cvar_def, WORD_def, BOOL_def, GSYM get_cvar_rel_get_use_nbq_var, get_use_nbq_var_F,
+         sum_bind_def, w2ver_def, v2ver_def, get_VArray_data_def, prun_set_var_index_ok_idx, sum_map_def]
+  >> irule prim
+  >> simp [WORD_def, BOOL_def, w2ver_def, v2ver_def, GSYM revLUPDATE_MAP, revLUPDATE_fcp_update];
+
+fun prove_update_thms fext_rel_const rel rel_const comms (i, field, field_data:allfieldinfo) = let
  val fupd = #fupd field_data
  val facc = #accessor field_data
  val key = #fupd_key field_data
- val (base_stmt, base_bit_stmt, base_slice_stmt) =
+ val (prim_stmt, base_stmt, base_bit_stmt, base_slice_stmt) =
      build_update_stmts comms fext_rel_const rel_const field fupd facc (#ty field_data)
+ val field_rel = cj (i + 1) (iffLR rel)
 
- val base_thm = turbo_prove (base_stmt, update_base_tac rel)
+ val start = timestamp ();
+ val prim_thm = turbo_prove (prim_stmt, update_prim_tac rel)
+ val prim_thm = SRULE [] prim_thm
+ val _ = print ("prim proved in " ^ time_to_string (timestamp () - start) ^ "\n");
+
+ val base_thm = turbo_prove (base_stmt, update_base_tac prim_thm)
  val base_thm = CONV_RULE (DEPTH_CONV BETA_CONV) base_thm
 
- val base_slice_thm = Option.map (fn tm => turbo_prove (tm, update_base_slice_tac rel)) base_slice_stmt
+ val base_slice_thm = Option.map (fn tm => turbo_prove (tm, update_base_slice_tac field_rel prim_thm)) base_slice_stmt
  val base_slice_thm = Option.map (fn th => CONV_RULE (DEPTH_CONV BETA_CONV) th) base_slice_thm
 
- val base_bit_thm = Option.map (fn tm => turbo_prove (tm, update_base_bit_tac rel)) base_bit_stmt
+ val base_bit_thm = Option.map (fn tm => turbo_prove (tm, update_base_bit_tac field_rel prim_thm)) base_bit_stmt
  val base_bit_thm = Option.map (fn th => CONV_RULE (DEPTH_CONV BETA_CONV) th) base_bit_thm
 in
  (key, (base_thm, base_bit_thm, base_slice_thm))
@@ -274,7 +336,7 @@ fun update_base_slice_2d_tac rel field =
  fs [sum_revEL_INR] \\ IF_CASES_TAC \\ fs [w2ver_def, v2ver_def];
 
 (* TODO: Step thms missing for now *)
-fun prove_update_thms_2d fext_rel_const rel rel_const comms (field, field_data:allfieldinfo) = let
+fun prove_update_thms_2d fext_rel_const rel rel_const comms (i, field, field_data:allfieldinfo) = let
  val fupd = #fupd field_data
  val facc = #accessor field_data
  val key = #fupd_key field_data
@@ -321,7 +383,7 @@ fun map_fields f l = let
 in                  
  mapi (fn i => fn (field, data) =>
           (print $ field ^ " (" ^ (Int.toString (i + 1)) ^ "/" ^ (Int.toString len) ^ ")... ";
-           f (field, data))) l
+           f (i, field, data))) l
 end;
 
 (* rel and rel_comb should be full defs
@@ -341,9 +403,9 @@ fun build_tstate fext_rel rel is_rel_var module_rel abstract_fields comms fext_t
  val _ = print "Building selection thms... ";
  val var_thms =
  all_fields_of state_ty
- |> map_fields (fn (field, data) =>
+ |> map_fields (fn (i, field, data) =>
                  (#inner_accessor data,
-                  build_Eval_exp_var fext_rel_const rel_const rel comms (field, #accessor data, #ty data)))
+                  build_Eval_exp_var fext_rel_const rel_const (cj (i + 1) (iffLR rel)) comms (field, #accessor data, #ty data)))
  
  val (update_thms_2d, update_thms) =
  all_fields_of state_ty
