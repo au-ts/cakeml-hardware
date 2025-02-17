@@ -11,6 +11,7 @@ open verilogPrintTheory;
 
 val buop_print_tm = ``buop_print``;
 val bbop_print_tm = ``bbop_print``;
+val auop_print_tm = ``auop_print``;
 val abop_print_tm = ``abop_print``;
 val arith_print_tm = ``arith_print``;
 
@@ -94,6 +95,13 @@ fun exp_print tm =
     val bop = op_to_string_space bbop_print_tm bop
   in
     (exp_print_paren exp1) ^ bop ^ (exp_print_paren exp2)
+  end
+
+  else if is_AUOp tm then let
+    val (uop, exp) = dest_AUOp tm
+    val uop = op_to_string auop_print_tm uop
+  in
+    uop ^ (exp_print_paren exp)
   end
 
   else if is_ABOp tm then let

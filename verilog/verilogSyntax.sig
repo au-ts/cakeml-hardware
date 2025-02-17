@@ -28,6 +28,7 @@ sig
   val is_SignExtend : term -> bool
 
   val ABOp_tm : term
+  val AUOp_tm : term
   val Arith_tm : term
   val ArrayIndex_tm : term
   val ArraySlice_tm : term
@@ -42,6 +43,7 @@ sig
   val Shift_tm : term
   val Var_tm : term
   val dest_ABOp : term -> term * term * term
+  val dest_AUOp : term -> term * term
   val dest_Arith : term -> term * term * term
   val dest_ArrayIndex : term -> term * term * term
   val dest_ArraySlice : term -> term * term * term
@@ -56,6 +58,7 @@ sig
   val dest_Shift : term -> term * term * term
   val dest_Var : term -> term
   val is_ABOp : term -> bool
+  val is_AUOp : term -> bool
   val is_Arith : term -> bool
   val is_ArrayIndex : term -> bool
   val is_ArraySlice : term -> bool
@@ -70,6 +73,7 @@ sig
   val is_Shift : term -> bool
   val is_Var : term -> bool
   val mk_ABOp : term * term * term -> term
+  val mk_AUOp : term * term -> term
   val mk_Arith : term * term * term -> term
   val mk_ArrayIndex : term * term * term -> term
   val mk_ArraySlice : term * term * term -> term

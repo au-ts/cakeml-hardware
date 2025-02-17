@@ -512,6 +512,14 @@ fun hol2hardware_exp (tstate:tstate) s s' tm =
   MATCH_MP Eval_exp_neg th
  end
 
+ (* Bitwise negation *)
+ else if is_word_1comp tm then let
+  val arg = dest_word_1comp tm
+  val th = hol2hardware_exp tstate s s' arg
+ in
+  MATCH_MP Eval_exp_WORD_Not th
+ end
+
  (* Inline if *)
  else if is_cond tm then let
   val (cond, lbranch, rbranch) = dest_cond tm

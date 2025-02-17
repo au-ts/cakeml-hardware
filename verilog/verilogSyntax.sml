@@ -64,6 +64,7 @@ val (ArrayConcat_tm, mk_ArrayConcat, dest_ArrayConcat, is_ArrayConcat) = op2 "Ar
 val (InlineIf_tm, mk_InlineIf, dest_InlineIf, is_InlineIf) = op3 "InlineIf"
 val (BUOp_tm, mk_BUOp, dest_BUOp, is_BUOp) = op2 "BUOp"
 val (BBOp_tm, mk_BBOp, dest_BBOp, is_BBOp) = op3 "BBOp"
+val (AUOp_tm, mk_AUOp, dest_AUOp, is_AUOp) = op2 "AUOp"
 val (ABOp_tm, mk_ABOp, dest_ABOp, is_ABOp) = op3 "ABOp"
 val (Shift_tm, mk_Shift, dest_Shift, is_Shift) = op3 "Shift"
 val (Arith_tm, mk_Arith, dest_Arith, is_Arith) = op3 "Arith"

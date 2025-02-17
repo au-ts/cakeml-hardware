@@ -13,6 +13,10 @@ val bbop_print_def = Define `
 (*(bbop_print NotEqual = "!=") /\*)
  (bbop_print Or = "||")`;
 
+Definition auop_print_def:
+ auop_print BitwiseNot = "~"
+End
+
 val abop_print_def = Define `
  (abop_print BitwiseAnd = "&") /\
  (abop_print BitwiseOr = "|") /\

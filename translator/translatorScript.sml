@@ -271,6 +271,12 @@ Proof
  fs [w2v_v2w, w2v_v2w, bitwise_def, (* spec: *) word_xor_v2w, bxor_def]
 QED
 
+Triviality bnot_w2v:
+  !w. bnot (w2v w) = w2v ~w
+Proof
+  simp [bnot_def, word_1comp_def, w2v_def, fcpTheory.FCP_BETA, fcpTheory.FCP_ETA, fcpTheory.CART_EQ, MAP_GENLIST, combinTheory.o_DEF]
+QED
+
 Triviality Eval_exp_WORD_abop:
  !fext_rel rel s s' w1 v1 w2 v2.
   Eval_exp fext_rel rel fext s s' env (WORD w1) v1 /\
@@ -310,6 +316,17 @@ Theorem Eval_exp_WORD_Xor:
   Eval_exp fext_rel rel fext s s' env (WORD (w1 ⊕ w2)) (ABOp v1 BitwiseXor v2)
 Proof
  rw [Eval_exp_WORD_abop]
+QED
+
+Theorem Eval_exp_WORD_Not:
+ !fext_rel rel s s' w exp.
+  Eval_exp fext_rel rel fext s s' env (WORD w) exp ==>
+  Eval_exp fext_rel rel fext s s' env (WORD ~w) (AUOp BitwiseNot exp)
+Proof
+  simp [Eval_exp_def, WORD_def]
+  >> rpt strip_tac
+  >> simp [erun_def, sum_bind_def, ver2v_w2ver]
+  >> simp [w2ver_def, bnot_w2v]
 QED
 
 (* Cleanup needed for shifts... *)

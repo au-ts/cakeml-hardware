@@ -198,6 +198,11 @@ val _ = Datatype `
        | Or
        | Equal`;
 
+(* Array unary operators *)
+Datatype:
+  auop = BitwiseNot
+End
+
 (* Array binary operators *)
 val _ = Datatype `
   abop = BitwiseAnd
@@ -267,6 +272,7 @@ val _ = Datatype `
       | BUOp buop exp
       | BBOp exp bbop exp
         (* For arrays, reduces to array of same length *)
+      | AUOp auop exp
       | ABOp exp abop exp
       | Shift exp shift exp
       | Arith exp arith exp
@@ -703,6 +709,11 @@ val erun_def = Define `
  od) /\
 
  (* Array operations *)
+ (erun fext s (AUOp _ exp) = do
+  value <- erun fext s exp;
+  value <- ver2v value;
+  return (v2ver (bnot value))
+ od) /\
  (erun fext s (ABOp lhs binop rhs) = do
   lhs <- erun fext s lhs;
   rhs <- erun fext s rhs;
@@ -977,6 +988,7 @@ val evreads_def = Define `
   (evreads (InlineIf e1 e2 e3) = evreads e1 ++ evreads e2 ++ evreads e3) /\
   (evreads (BUOp _ e) = evreads e) /\
   (evreads (BBOp l _ r) = evreads l ++ evreads r) /\
+  (evreads (AUOp _ e) = evreads e) /\
   (evreads (ABOp l _ r) = evreads l ++ evreads r) /\
   (evreads (Shift l _ r) = evreads l ++ evreads r) /\
   (evreads (Arith l _ r) = evreads l ++ evreads r) /\
