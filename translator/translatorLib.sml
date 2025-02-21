@@ -123,18 +123,9 @@ end;
 fun build_module_rel_init module_rel_def module_rel init_def init decls_def = let
  val decls = decls_def |> concl |> lhs
 in
- turbo_prove(
+ prove(
   “^module_rel ^init (SND (run_decls fbits ^decls []))”,
-  rewrite_tac [decls_def] \\
-  (* Very inefficient symbolic execution... *)
-  rpt (CHANGED_TAC (once_rewrite_tac [run_decls_def] \\
-                    simp [nd_value_def, oracle_bits_ggenlist, oracleTheory.oracle_bit_def,
-                          GSYM oracleTheory.shift_seq_add])) \\
-  simp [init_def, module_rel_def] \\
-  rpt conj_tac \\
-  simp [module_state_rel_var_def, ggenlist_shift_seq,
-        BOOL_refl, BOOL_refl_shift_seq,
-        WORD_refl_w2ver, WORD_refl_ggenlist, WORD_ARRAY_WORD_0])
+  EVAL_TAC >> simp [])
 end;
 
 fun dest_record_rec tm =
