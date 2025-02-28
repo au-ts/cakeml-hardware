@@ -311,7 +311,7 @@ fun var_print name ttm =
 fun fext_print var ty =
  "input " ^ (snd $ var_print (fromHOLstring var) ty);
 
-fun decl_print var data = let
+fun decl_print include_init var data = let
  fun unpacked_array_2d_init_print dim tm =
   if is_build_zero tm then let
    val dim = dim |> Arbnumcore.toInt
@@ -324,23 +324,47 @@ fun decl_print var data = let
  val (unpacked_array_2d_dim, ty) = lookup "type" data |> var_print var
  val init = lookup "init" data |> X_print (case unpacked_array_2d_dim of SOME dim => unpacked_array_2d_init_print dim | NONE => const_print)
 in
- ty ^ " = " ^ init
+ if include_init then ty ^ " = " ^ init else ty
 end;
 
-fun verilog_print modulename tm = let
+fun verilog_print modulename clkname rstname tm = let
  val (ty, fields) = TypeBase.dest_record tm
  val _ = assert (fn _ => (ty |> dest_type |> fst) = "module") ty
- val (exts, ints) =
+ val decls =
   lookup "decls" fields
   |> dest_list |> fst
   |> map dest_pair
   |> map (fn (f, d) => (f |> fromHOLstring, d |> TypeBase.dest_record |> snd))
-  |> partition (fn (f, d) => lookup "output" d |> dest_bool)
+ val (exts, ints) = partition (fn (f, d) => lookup "output" d |> dest_bool) decls
+ fun outputs tm =
+  EVAL ``vwrites ^tm ++ vnwrites ^tm``
+  |> concl |> rhs
+  |> dest_list |> fst
+  |> map Literal.dest_string_lit
+ val regs = lookup "ffs" fields |> dest_list |> fst |> map outputs |> List.concat
+ fun needs_init var = exists (equal var) regs andalso rstname = NONE
+ fun init var = decls |> List.find (fn (f, d) => f = var) |> valOf |> snd |> lookup "init"
+ val (rst_port, rst_sense, rst_prefix, rst_suffix) = case rstname of
+   SOME name => (
+    "  input logic " ^ name ^ ",\n",
+    (* TODO: support other kinds of reset *)
+    ", negedge " ^ name,
+    fn tm =>
+     "if (~" ^ name ^ ") begin\n" ^
+     (* TODO: support 2D arrays *)
+     concat (outputs tm
+       |> filter (fn var => optionSyntax.is_some (init var))
+       |> map (fn var => var ^ " <= " ^ const_print (optionSyntax.dest_some (init var)) ^ ";\n")) ^
+     "end else begin\n",
+    "end\n"
+   )
+ | NONE => ("", "", fn _ => "", "")
 in
   "`timescale 1ns / 1ps\n" ^
   "\n" ^
   "module " ^ modulename ^ "(\n" ^
-  "  input clk,\n" ^
+  "  input logic " ^ clkname ^ ",\n" ^
+  rst_port ^
 
   (lookup "fextty" fields
    |> dest_list |> fst
@@ -349,12 +373,12 @@ in
    |> String.concat) ^
 
   (exts
-   |> map (fn (f, d) => "  output " ^ decl_print f d)
+   |> map (fn (f, d) => "  output " ^ decl_print (needs_init f) f d)
    |> String.concatWith ",\n") ^
   "\n);\n\n" ^
 
   (ints
-   |> map (fn (f, d) => decl_print f d ^ ";\n")
+   |> map (fn (f, d) => decl_print (needs_init f) f d ^ ";\n")
    |> String.concat) ^
 
   (lookup "combs" fields
@@ -366,8 +390,10 @@ in
 
    (lookup "ffs" fields
    |> listSyntax.dest_list |> fst
-   |> map (fn tm => "\nalways_ff @ (posedge clk) begin\n" ^
+   |> map (fn tm => "\nalways_ff @ (posedge " ^ clkname ^ rst_sense ^ ") begin\n" ^
+                    rst_prefix tm ^
                     vprog_print tm ^
+                    rst_suffix ^
                     "end\n")
    |> String.concat) ^
 
