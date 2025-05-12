@@ -341,6 +341,7 @@ fun verilog_print modulename clkname rstname tm = let
   |> concl |> rhs
   |> dest_list |> fst
   |> map Literal.dest_string_lit
+  |> mk_set
  val regs = lookup "ffs" fields |> dest_list |> fst |> map outputs |> List.concat
  fun needs_init var = exists (equal var) regs andalso rstname = NONE
  fun init var = decls |> List.find (fn (f, d) => f = var) |> valOf |> snd |> lookup "init"
