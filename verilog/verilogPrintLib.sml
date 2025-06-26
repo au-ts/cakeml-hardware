@@ -344,7 +344,7 @@ fun verilog_print modulename clkname rstname tm = let
   |> mk_set
  val regs = lookup "ffs" fields |> dest_list |> fst |> map outputs |> List.concat
  fun needs_init var = exists (equal var) regs andalso rstname = NONE
- fun init var = decls |> List.find (fn (f, d) => f = var) |> valOf |> snd |> lookup "init"
+ fun init var = decls |> List.find (fn (f, d) => f = var) |> Option.mapPartial (Option.filter is_some o lookup "init" o snd) |> Option.map dest_some
  val (rst_port, rst_sense, rst_prefix, rst_suffix) = case rstname of
    SOME name => (
     "  input logic " ^ name ^ ",\n",
@@ -354,8 +354,8 @@ fun verilog_print modulename clkname rstname tm = let
      "if (~" ^ name ^ ") begin\n" ^
      (* TODO: support 2D arrays *)
      concat (outputs tm
-       |> filter (fn var => optionSyntax.is_some (init var))
-       |> map (fn var => var ^ " <= " ^ const_print (optionSyntax.dest_some (init var)) ^ ";\n")) ^
+       |> filter (fn var => isSome (init var))
+       |> map (fn var => var ^ " <= " ^ const_print (valOf (init var)) ^ ";\n")) ^
      "end else begin\n",
     "end\n"
    )
