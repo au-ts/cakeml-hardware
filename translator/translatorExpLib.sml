@@ -18,8 +18,8 @@ open sumExtraTheory verilogMetaTheory;
 
 val translator_turbo_mode = ref false;
 
-fun turbo_prove (tm, tac) = prove(tm, if (!translator_turbo_mode) then cheat else tac);
-fun turbo_prove_q (tm, tac) = Q.prove(tm, if (!translator_turbo_mode) then cheat else tac);
+fun turbo_prove (tm, tac) = prove(tm, if (!translator_turbo_mode) then cheat else tac ());
+fun turbo_prove_q (tm, tac) = Q.prove(tm, if (!translator_turbo_mode) then cheat else tac ());
 
 fun check_inv_err name tm result tm2 = let
   in if identical tm2 tm then result else let
@@ -90,6 +90,7 @@ fun build_Eval_exp_var fext_rel_const rel_const rel comms (name, accessf, ty) = 
    if mem name comms then
     turbo_prove_q(
      `!s s'. Eval_exp ^fext_rel_const ^rel_const fext s s' env (^typepred (^accessf s)) (Var ^nameHOL)`,
+     fn () =>
      simp [Eval_exp_def]
      >> rpt strip_tac
      >> drule rel
@@ -98,6 +99,7 @@ fun build_Eval_exp_var fext_rel_const rel_const rel comms (name, accessf, ty) = 
    else
     turbo_prove_q(
      `!s s'. Eval_exp ^fext_rel_const ^rel_const fext s s' env (^typepred (^accessf s')) (Var ^nameHOL)`,
+     fn () =>
      simp [Eval_exp_def]
      >> rpt strip_tac
      >> drule rel
@@ -238,17 +240,17 @@ fun prove_update_thms fext_rel_const rel rel_const comms (i, field, field_data:a
  val field_rel = cj (i + 1) (iffLR rel)
 
  val start = timestamp ();
- val prim_thm = turbo_prove (prim_stmt, update_prim_tac rel)
+ val prim_thm = turbo_prove (prim_stmt, fn () => update_prim_tac rel)
  val prim_thm = SRULE [] prim_thm
  val _ = print ("prim proved in " ^ time_to_string (timestamp () - start) ^ "\n");
 
- val base_thm = turbo_prove (base_stmt, update_base_tac prim_thm)
+ val base_thm = turbo_prove (base_stmt, fn () => update_base_tac prim_thm)
  val base_thm = CONV_RULE (DEPTH_CONV BETA_CONV) base_thm
 
- val base_slice_thm = Option.map (fn tm => turbo_prove (tm, update_base_slice_tac field_rel prim_thm)) base_slice_stmt
+ val base_slice_thm = Option.map (fn tm => turbo_prove (tm, fn () => update_base_slice_tac field_rel prim_thm)) base_slice_stmt
  val base_slice_thm = Option.map (fn th => CONV_RULE (DEPTH_CONV BETA_CONV) th) base_slice_thm
 
- val base_bit_thm = Option.map (fn tm => turbo_prove (tm, update_base_bit_tac field_rel prim_thm)) base_bit_stmt
+ val base_bit_thm = Option.map (fn tm => turbo_prove (tm, fn () => update_base_bit_tac field_rel prim_thm)) base_bit_stmt
  val base_bit_thm = Option.map (fn th => CONV_RULE (DEPTH_CONV BETA_CONV) th) base_bit_thm
 in
  (key, (base_thm, base_bit_thm, base_slice_thm))
@@ -346,9 +348,9 @@ fun prove_update_thms_2d fext_rel_const rel rel_const comms (i, field, field_dat
  val facc = #accessor field_data
  val key = #fupd_key field_data
  val (base_stmt, base_slice_stmt) = build_update_stmts_2d comms fext_rel_const rel_const field fupd facc (#ty field_data)
- val base_thm = turbo_prove (base_stmt, update_base_2d_tac rel field)
+ val base_thm = turbo_prove (base_stmt, fn () => update_base_2d_tac rel field)
  val base_thm = CONV_RULE (DEPTH_CONV BETA_CONV) base_thm
- val base_slice_thm = turbo_prove (base_slice_stmt, update_base_slice_2d_tac rel field)
+ val base_slice_thm = turbo_prove (base_slice_stmt, fn () => update_base_slice_2d_tac rel field)
  val base_slice_thm = CONV_RULE (DEPTH_CONV BETA_CONV) base_slice_thm
 in
  (key, (base_thm, base_slice_thm))
