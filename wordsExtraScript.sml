@@ -24,6 +24,18 @@ val w2w_fcp_index_shrink2 = Q.store_thm("w2w_fcp_index_shrink2",
    (w2w w):'a word ' i = (w2w w):'b word ' i`,
  rw [w2w]);
 
+Theorem w2n_lt_iff:
+  (!w. w2n (w: 'a word) < n) <=> dimword (:'a) <= n
+Proof
+  iff_tac
+  >- (disch_then (qspec_then `-1w` assume_tac)
+      >> fs [w2n_minus1])
+  >- (rpt strip_tac
+      >> irule arithmeticTheory.LESS_LESS_EQ_TRANS
+      >> qexists `dimword (:'a)`
+      >> simp [w2n_lt])
+QED
+
 val word_bits_fcp_index_id = Q.store_thm("word_bits_fcp_index_id",
  `!h l (w:'a word) i.
    i < dimindex (:'a) /\ l <= i /\ i <= h ==>

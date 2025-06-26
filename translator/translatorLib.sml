@@ -3,6 +3,8 @@ struct
 
 open hardwarePreamble;
 
+open wordsExtraTheory;
+
 open verilogTheory;
 
 open translatorTheory;
@@ -125,7 +127,10 @@ fun build_module_rel_init module_rel_def module_rel init_def init decls_def = le
 in
  prove(
   “^module_rel ^init (SND (run_decls fbits ^decls []))”,
-  EVAL_TAC >> simp [])
+  computeLib.RESTR_EVAL_TAC [``build_zero``]
+  >> simp [build_zero_def, sum_EL_EL, rich_listTheory.EL_REPLICATE]
+  >> EVAL_TAC
+  >> simp [w2n_lt_iff])
 end;
 
 fun dest_record_rec tm =
@@ -134,20 +139,6 @@ fun dest_record_rec tm =
  |> snd
  |> map (fn (f, d) => if TypeBase.is_record d then map (fn (f', d') => (f ^ "_" ^ f', d')) (dest_record_rec d) else [(f, d)])
  |> flatten;
-
-(*
-TODOs for the above (need to handle 2d arrays):
-
-rw [module_state_rel_def, module_state_rel_var_def] \\
-rw [run_decls_def, decls_def]
-
-computeLib.del_consts [“build_zero”]
-CONV_TAC (RAND_CONV EVAL) \\
-computeLib.del_funs [build_zero_def]
-rw [module_state_rel_def, module_state_rel_var_def] \\
-
-TRY (EVAL_TAC \\ simp [] \\ NO_TAC)
-EVAL_TAC \\ simp []*)
 
 fun init_translator module_def abstract_fields comms = let
  val (module, def) = module_def |> concl |> dest_eq
