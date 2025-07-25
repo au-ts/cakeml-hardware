@@ -271,8 +271,8 @@ Theorem fixwidth_snoc:
  fixwidth n (SNOC x xs) = if n = 0 then [] else SNOC x (fixwidth (n - 1) xs)
 Proof
  Cases \\ rw [fixwidth_0, arithmeticTheory.ADD1] \\ rw [fixwidth_def] \\ fs []
- >- simp [zero_extend_def, PAD_LEFT]
- \\ simp [rich_listTheory.DROP_APPEND] \\ ‘LENGTH xs − n' − LENGTH xs = 0’ by decide_tac \\ simp []
+ >- simp [zero_extend_def, PAD_LEFT, arithmeticTheory.ADD1]
+ \\ simp [rich_listTheory.DROP_SNOC, arithmeticTheory.ADD1] \\ ‘LENGTH xs − n' − LENGTH xs = 0’ by decide_tac \\ simp []
 QED
 
 Theorem fixwidth_append:
