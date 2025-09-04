@@ -3,7 +3,7 @@ struct
 
 open hardwarePreamble;
 
-open fcpSyntax wordsSyntax;
+open fcpSyntax oneSyntax wordsSyntax;
 
 open verilogSyntax;
 
@@ -195,7 +195,9 @@ fun add_x_inits det_values = let
       val _ = (shift := shift_old + 1)
      in
       mk_comb (oracle, term_of_int shift_old)
-     end else if is_word_type ty then let
+     end else if ty = one_ty then
+      one_tm
+     else if is_word_type ty then let
       val n = ty |> dest_word_type |> dest_numeric_type
       val ggenlist_tm = mk_const ("ggenlist", “:(num -> α) -> num -> num -> α list”)
       val shift_old = !shift;

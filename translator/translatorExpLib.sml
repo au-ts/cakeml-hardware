@@ -386,11 +386,12 @@ fun prove_rel_var_inv rel rel_const is_rel_var is_rel_var_const =
 
 (* map with logging *)
 fun map_fields f l = let
- val len = length l
-in                  
+ val non_unit = filter (fn (_, {ty, ...}) => not (ty = one_ty)) l;
+ val len = length non_unit;
+in
  mapi (fn i => fn (field, data) =>
           (print $ field ^ " (" ^ (Int.toString (i + 1)) ^ "/" ^ (Int.toString len) ^ ")... ";
-           f (i, field, data))) l
+           f (i, field, data))) non_unit
 end;
 
 (* rel and rel_comb should be full defs

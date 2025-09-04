@@ -150,6 +150,7 @@ fun init_translator module_def abstract_fields comms = let
  (* TODO: Name... *)
  val state_rel_def =
  all_fields_of state_ty
+ |> filter (fn (_, {ty, ...}) => not (ty = one_ty))
  |> map (build_state_rel_var comms)
  |> flatten
  |> list_mk_conj
@@ -164,6 +165,7 @@ fun init_translator module_def abstract_fields comms = let
  (* TODO: Name... *)
  val module_state_rel_def =
  all_fields_of state_ty
+ |> filter (fn (_, {ty, ...}) => not (ty = one_ty))
  |> map build_module_state_rel_var
  |> list_mk_conj
  |> (fn tm => Define `module_state_rel hol_s ver_s = ^tm`);
@@ -248,7 +250,9 @@ fun module2hardware tstate module_def abstract_fields outputs comms = let
  (* TODO: Must also handle let-variables... should write pass that finds them all *)
  (* Hack for now: *)
  val expected_oracle = “fbits : num -> bool”
- val decls_tm = map (build_decl outputs expected_oracle) init_values
+ val decls_tm = init_values
+                |> filter (fn (_, tm) => not (type_of tm = one_ty))
+                |> map (build_decl outputs expected_oracle)
                 |> (fn l => listSyntax.mk_list (l, “:string # var_metadata”))
  val decls_def = new_module_definition "decls" decls_tm
 
