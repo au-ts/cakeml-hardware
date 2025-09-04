@@ -76,7 +76,7 @@ type tstate = { fext_ty : hol_type,
                 module_rel : term,
                 module_rel_def : thm,
                 comms : string list,
-                read_thms : (term * thm) list,
+                read_thms : (string list * thm) list,
                 write_thms : (string list * (thm * thm option * thm option)) list,
                 write_2d_thms : (string list * (thm * thm)) list,
                 fext_read_thms : (term * thm) list,
@@ -411,7 +411,7 @@ fun build_tstate fext_rel rel is_rel_var module_rel abstract_fields comms fext_t
  val var_thms =
  all_fields_of state_ty
  |> map_fields (fn (i, field, data) =>
-                 (#inner_accessor data,
+                 (#fupd_key data,
                   build_Eval_exp_var fext_rel_const rel_const (cj (i + 1) (iffLR rel)) comms (field, #accessor data, #ty data)))
  
  val (update_thms_2d, update_thms) =
@@ -433,7 +433,7 @@ fun build_tstate fext_rel rel is_rel_var module_rel abstract_fields comms fext_t
  val _ = print "\n";
  val _ = print "Building everything else... ";
  val fext_read_thms =
- TypeBase.fields_of fext_ty
+ fields_of_concrete fext_ty
  |> filter (fn (f, _) => not (mem f abstract_fields))
  |> map (fn (field, field_data : TypeBase.rcd_fieldinfo) =>
             (#accessor field_data,
@@ -612,9 +612,17 @@ fun hol2hardware_exp (tstate:tstate) s s' tm =
  (* Other compound expression, e.g. state projection *)
  else if is_comb tm then let
   val (f, arg) = dest_comb tm
+  fun build_key tm =
+   if is_comb tm then let
+    val (accessor, record) = dest_comb tm;
+    val key = build_key record;
+   in
+    key @ [(accessor |> dest_const |> fst) ^ "_fupd"]
+   end else
+    []
  in
   (* SUBCASE: Read of communication variable? *)
-   case lookup_same f (#read_thms tstate) of
+   case lookup_opt (build_key tm) (#read_thms tstate) of
     SOME th => check_inv_Eval_exp "state-read" tm (SPECL [s, s'] th) (* TODO: Add better error checking *)
   | NONE =>
   (* SUBCASE: External read? *)

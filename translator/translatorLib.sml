@@ -169,14 +169,14 @@ fun init_translator module_def abstract_fields comms = let
  |> (fn tm => Define `module_state_rel hol_s ver_s = ^tm`);
 
  val fextv_vars =
- TypeBase.fields_of fext_ty
+ fields_of_concrete fext_ty
  |> filter (fn (f, _) => not (mem f abstract_fields))
  |> map build_fextv_var;
 
  (* This was needed for Silver at some point to hide fext lifting from theorems,
     would have otherwise not have been needed. *)
  val fextv_others =
- TypeBase.fields_of fext_ty
+ fields_of_concrete fext_ty
  |> map (fromMLstring o fst)
  |> build_fextv_others;
 
@@ -236,7 +236,7 @@ fun module2hardware tstate module_def abstract_fields outputs comms = let
  val precond = th |> concl |> strip_forall |> snd |> dest_imp |> fst |> EVAL_PROVE
  val th = MATCH_MP th precond
 
- val fextty_tm = TypeBase.fields_of fext_ty
+ val fextty_tm = fields_of_concrete fext_ty
                  |> filter (fn (f, _) => not (mem f abstract_fields))
                  |> map build_fextty
                  |> (fn l => listSyntax.mk_list (l, “:string # vertype”))

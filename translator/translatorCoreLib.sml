@@ -10,13 +10,23 @@ open verilogSyntax;
 exception UnableToTranslate of term * string;
 exception UnableToTranslateTy of hol_type * string;
 
-type allfieldinfo = { ty : hol_type, accessor : term, inner_accessor : term, fupd_key : string list, fupd : term };
+(* A version of TypeBase.fields_of which uses the concrete input type rather
+ * than the generalised one. *)
+fun fields_of_concrete (rty: hol_type) = map (fn (name, {accessor, fupd, ty}) => let
+  val accessor' = inst (match_type (accessor |> type_of |> dom_rng |> fst) rty) accessor;
+  val fupd' = inst (match_type (fupd |> type_of |> dom_rng |> snd) (rty --> rty)) fupd;
+  val ty' = accessor' |> type_of |> dom_rng |> snd;
+in
+  (name, {accessor = accessor', fupd = fupd', ty = ty'})
+end) (TypeBase.fields_of rty)
+
+type allfieldinfo = { ty : hol_type, accessor : term, fupd_key : string list, fupd : term };
 
 fun all_fields_of ty : (string * allfieldinfo) list =
  all_fields_of' ty ty []
 
 and all_fields_of' base_ty ty accessors =
- TypeBase.fields_of ty |> map (all_fields_of_field base_ty accessors) |> flatten
+ fields_of_concrete ty |> map (all_fields_of_field base_ty accessors) |> flatten
 
 and all_fields_of_field base_ty accessors (f, fd) = let
   val accessors = (#accessor fd) :: accessors
@@ -46,7 +56,6 @@ and all_fields_of_field base_ty accessors (f, fd) = let
    fun update_fupd (f', res_fd : allfieldinfo) =
     (f ^ "_" ^ f', { ty = #ty res_fd,
                      accessor = #accessor res_fd,
-                     inner_accessor = #inner_accessor res_fd,
                      fupd_key = (#fupd fd |> dest_const |> fst) :: #fupd_key res_fd,
                      fupd = new_fupt (#fupd res_fd) (#accessor res_fd) })
   in
@@ -60,7 +69,7 @@ and all_fields_of_field base_ty accessors (f, fd) = let
    val fupd = list_mk_comb (#fupd fd, [combinSyntax.mk_K_1 (e, fty), fupd_accessor])
             |> curry list_mk_abs [s, e]
   in
-   [(f, { ty = fty, accessor = ac, inner_accessor = #accessor fd, fupd_key = [#fupd fd |> dest_const |> fst], fupd = fupd })]
+   [(f, { ty = fty, accessor = ac, fupd_key = [#fupd fd |> dest_const |> fst], fupd = fupd })]
   end
  end;
 
@@ -150,7 +159,7 @@ in
   val filled_fields = case prevval of
                         NONE => []
                       | SOME tm => tm |> TypeBase.dest_record |> snd
-  val allfields = TypeBase.fields_of ty
+  val allfields = fields_of_concrete ty
  in
   HOLRecord (f, ty, map (rec_dest_record_field filled_fields) allfields)
  end else
@@ -159,7 +168,7 @@ end;
 
 fun rec_dest_record tm : rec_hol_record = let
  val (ty, filled_fields) = TypeBase.dest_record tm
- val allfields = TypeBase.fields_of ty
+ val allfields = fields_of_concrete ty
 in
  HOLRecord ("", ty, map (rec_dest_record_field filled_fields) allfields)
 end;
